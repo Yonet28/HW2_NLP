@@ -197,17 +197,80 @@ def render_context(item, lang, template="native", pad_counts=None, keep=None):
     return "\n\n".join(blocks)
 
 
+QUESTION_STYLES = ("marker", "plain", "para_a", "para_b", "para_c")
+# marker, para_a, para_b ask for an explicit answer format; plain (pilot) and para_c do not.
+FORMAT_STYLES = {"marker", "para_a", "para_b"}
+
+
 def render_question(item, lang, style="marker"):
-    """style 'marker' (final prompt) asks for "Answer: <number>"; style 'plain' is the pilot prompt."""
+    """Question wordings. 'marker' is the final prompt and 'plain' the pilot prompt; 'para_a', 'para_b'
+    and 'para_c' are paraphrases used to test robustness (HW3)."""
     champ, key, stat = item["target"]
     v = item["patches"][item["target_patch"]]["version"]
-    if lang == "en":
-        q = (f"According to the patch notes above, in patch {v}, what is the new value of {champ}'s "
-             f"{key} {STAT_EN[stat]}? Answer with the number only")
-        return q + (", in the format \"Answer: <number>\"." if style == "marker" else ".")
-    q = (f"D'après les notes de patch ci-dessus, dans le patch {v}, quelle est la nouvelle valeur "
-         f"{STAT_FR[stat][2]} du {key} de {champ} ? Réponds uniquement par le nombre")
-    return q + (", au format « Réponse : <nombre> »." if style == "marker" else ".")
+    art, _, de, plural = STAT_FR[stat]
+    en_stat = STAT_EN[stat]
+    if style == "marker":
+        if lang == "en":
+            return (f"According to the patch notes above, in patch {v}, what is the new value of {champ}'s "
+                    f"{key} {en_stat}? Answer with the number only, in the format \"Answer: <number>\".")
+        return (f"D'après les notes de patch ci-dessus, dans le patch {v}, quelle est la nouvelle valeur "
+                f"{de} du {key} de {champ} ? Réponds uniquement par le nombre, au format « Réponse : <nombre> ».")
+    if style == "plain":
+        if lang == "en":
+            return (f"According to the patch notes above, in patch {v}, what is the new value of {champ}'s "
+                    f"{key} {en_stat}? Answer with the number only.")
+        return (f"D'après les notes de patch ci-dessus, dans le patch {v}, quelle est la nouvelle valeur "
+                f"{de} du {key} de {champ} ? Réponds uniquement par le nombre.")
+    if style == "para_a":
+        if lang == "en":
+            return (f"Question: in patch {v}, what value does {champ}'s {key} {en_stat} change to? "
+                    f"Reply in the form \"Answer: <number>\".")
+        verb = "prennent" if plural else "prend"
+        return (f"Question : dans le patch {v}, quelle valeur {verb} {art} du {key} de {champ} ? "
+                f"Réponds sous la forme « Réponse : <nombre> ».")
+    if style == "para_b":
+        if lang == "en":
+            return (f"Read the patch notes above and find the change to {champ}'s {key} {en_stat} in patch {v}. "
+                    f"Give its new value, written as \"Answer: <number>\".")
+        return (f"Lis les notes de patch ci-dessus et trouve le changement {de} du {key} de {champ} dans le "
+                f"patch {v}. Donne sa nouvelle valeur, écrite sous la forme « Réponse : <nombre> ».")
+    if style == "para_c":
+        if lang == "en":
+            return f"In patch {v}, what is the new {key} {en_stat} of {champ}? Give only the number."
+        return (f"Dans le patch {v}, quelle est la nouvelle valeur {de} du {key} de {champ} ? "
+                f"Donne seulement le nombre.")
+    raise ValueError(style)
+
+
+# --------------------------------------------------------------------------- retrieval (BM25)
+
+TOKEN = re.compile(r"\w+(?:[.,]\w+)*", re.UNICODE)
+
+
+def bm25_rank(docs, query, k1=1.5, b=0.75):
+    """Rank documents (strings) for a query with Okapi BM25; returns indices, best first."""
+    import math
+    toks = [TOKEN.findall(d.lower()) for d in docs]
+    q = TOKEN.findall(query.lower())
+    N = len(docs)
+    avgdl = sum(len(t) for t in toks) / N
+    df = {}
+    for t in toks:
+        for w in set(t):
+            df[w] = df.get(w, 0) + 1
+    scores = []
+    for t in toks:
+        tf = {}
+        for w in t:
+            tf[w] = tf.get(w, 0) + 1
+        sc = 0.0
+        for w in q:
+            if w not in tf:
+                continue
+            idf = math.log(1 + (N - df[w] + 0.5) / (df[w] + 0.5))
+            sc += idf * tf[w] * (k1 + 1) / (tf[w] + k1 * (1 - b + b * len(t) / avgdl))
+        scores.append(sc)
+    return sorted(range(N), key=lambda i: -scores[i])
 
 
 # --------------------------------------------------------------------------- scoring

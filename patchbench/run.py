@@ -67,10 +67,11 @@ class FakeModel:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True, help="Hugging Face model id, or 'fake' for an offline test")
-    ap.add_argument("--experiments", default="main,oracle,length,crosslang,promptfmt")
+    ap.add_argument("--experiments", default="main,oracle,length,crosslang,promptfmt,paraphrase,retrieve")
     ap.add_argument("--preset", default="standard", choices=["smoke", "lean", "standard", "full"])
     ap.add_argument("--n_main", type=int); ap.add_argument("--n_oracle", type=int)
-    ap.add_argument("--n_length", type=int); ap.add_argument("--n_crosslang", type=int)
+    ap.add_argument("--n_length", type=int); ap.add_argument("--n_crosslang", type=int); ap.add_argument("--n_promptfmt", type=int)
+    ap.add_argument("--n_paraphrase", type=int); ap.add_argument("--n_retrieve", type=int)
     ap.add_argument("--out", default="results")
     ap.add_argument("--batch_size", type=int, default=4)
     ap.add_argument("--max_new_tokens", type=int, default=12)

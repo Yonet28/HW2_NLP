@@ -262,6 +262,114 @@ def fig_decomposition_column(rows, out):
     plt.close(fig)
 
 
+# --------------------------------------------------------------------------- HW3 analyses
+
+def main_gap_length_positions(df, rng):
+    """Main-experiment gap restricted to the patches of the length experiment (1, 10, 20), d = 0, native,
+    so that the main and length experiments can be compared at the same positions."""
+    from .experiments import LENGTH_POS
+    rows = []
+    m = df[(df.exp == "main") & (df.template == "native") & (df.d == 0) & df.pos.isin(LENGTH_POS)]
+    for model, g in m.groupby("model_short"):
+        gap = paired_gap(g, "en", "fr", "ctx_lang", rng)
+        rows.append({"model": model, "acc_en": round(g[g.ctx_lang == "en"].correct.mean() * 100, 1),
+                     "acc_fr": round(g[g.ctx_lang == "fr"].correct.mean() * 100, 1),
+                     "gap": fmt(*gap[:3]), "n_pairs": gap[3]})
+    return pd.DataFrame(rows)
+
+
+def length_by_language(df, rng):
+    """Accuracy and context length of every condition of the length experiment, per language, and the
+    length cost within each language (paired)."""
+    rows, costs = [], []
+    L = df[df.exp == "length"]
+    for model, g in L.groupby("model_short"):
+        for cond, h in g.groupby("cond"):
+            rows.append({"model": model, "cond": cond, "lang": h.ctx_lang.iloc[0],
+                         "accuracy": round(h.correct.mean() * 100, 1), "ctx_tokens": round(h.ctx_tokens.mean()),
+                         "n": len(h)})
+        for base, longer in (("en", "en_long"), ("en", "en_plus50"), ("fr", "fr_plus25"), ("fr", "fr_plus50")):
+            if longer in set(g.cond):
+                c = paired_gap(g, base, longer, rng=rng)
+                costs.append({"model": model, "comparison": f"{base} minus {longer}", "cost": fmt(*c[:3]),
+                              "n_pairs": c[3]})
+    return pd.DataFrame(rows), pd.DataFrame(costs)
+
+
+def h2_permutation(df, n_perm=10000, seed=0):
+    """Permutation test for the position x language interaction (native template, both d). Under the null,
+    the two languages of an item are exchangeable, so the sign of each item's EN minus FR difference is
+    flipped at random. I = Delta_middle - Delta_edge (= M_FR - M_EN)."""
+    r = np.random.default_rng(seed)
+    rows = []
+    m = df[(df.exp == "main") & (df.template == "native") & df.pos.isin(EDGE | MIDDLE)]
+    for model, g in m.groupby("model_short"):
+        p = g.pivot_table(index="pair_id", columns="ctx_lang", values="correct").dropna()
+        pos = p.index.str.split("|").str[2].astype(int)
+        diff = (p["en"] - p["fr"]).values
+        mid = np.isin(pos, list(MIDDLE))
+        obs = (diff[mid].mean() - diff[~mid].mean()) * 100
+        signs = r.choice([-1, 1], size=(n_perm, len(diff)))
+        perm = ((signs * diff)[:, mid].mean(1) - (signs * diff)[:, ~mid].mean(1)) * 100
+        rows.append({"model": model, "I": round(obs, 1), "p_permutation": float((np.abs(perm) >= abs(obs)).mean()),
+                     "n_pairs": len(diff)})
+    return pd.DataFrame(rows)
+
+
+def paraphrase_table(df, rng):
+    """Gap for every question wording x template on the same items (main items, d = 0, first 20 items)."""
+    from .data import FORMAT_STYLES
+    rows = []
+    for model, g in df.groupby("model_short"):
+        pp = g[g.exp == "paraphrase"]
+        if pp.empty:
+            continue
+        ids = set(pp.pair_id)
+        parts = [pp.assign(wording=pp.cond.str.rsplit("_", n=1).str[0])]
+        mm = g[(g.exp == "main") & (g.d == 0) & g.pair_id.isin(ids)]
+        parts.append(mm.assign(wording="marker", cond="marker_" + mm.template))
+        pf = g[(g.exp == "promptfmt") & (g.cond == "plain_pad1") & g.pair_id.isin(ids)]
+        parts.append(pf.assign(wording="plain", cond="plain_native"))
+        allp = pd.concat(parts)
+        for cond, h in allp.groupby("cond"):
+            gap = paired_gap(h, "en", "fr", "ctx_lang", rng)
+            wording = h.wording.iloc[0]
+            rows.append({"model": model, "wording": wording, "template": h.template.iloc[0],
+                         "answer_format": wording in FORMAT_STYLES,
+                         "acc_en": round(h[h.ctx_lang == "en"].correct.mean() * 100, 1),
+                         "acc_fr": round(h[h.ctx_lang == "fr"].correct.mean() * 100, 1),
+                         "gap": round(gap[0], 1), "gap_ci": f"[{gap[1]:.1f}, {gap[2]:.1f}]", "n_pairs": gap[3],
+                         "previous_value_fr": round(h[h.ctx_lang == "fr"].trap_previous.mean() * 100, 1)})
+    t = pd.DataFrame(rows)
+    if t.empty:
+        return t, t
+    summ = t.groupby(["model", "answer_format", "template"]).gap.agg(["mean", "min", "max", "count"]).round(1).reset_index()
+    return t.sort_values(["model", "answer_format", "wording", "template"]), summ
+
+
+def retrieve_table(df, rng):
+    """Retrieve-then-answer (BM25, top 3 patches) versus full context on the same items."""
+    rows = []
+    for model, g in df.groupby("model_short"):
+        rt = g[g.exp == "retrieve"]
+        if rt.empty:
+            continue
+        for d, h in rt.groupby("d"):
+            full = g[(g.exp == "main") & (g.template == "native") & (g.d == d) & g.pair_id.isin(set(h.pair_id))]
+            gr = paired_gap(h, "en", "fr", "ctx_lang", rng)
+            gf = paired_gap(full, "en", "fr", "ctx_lang", rng)
+            row = {"model": model, "d": d}
+            for lang in ("en", "fr"):
+                x = h[h.ctx_lang == lang]
+                row[f"recall_{lang}"] = round(x.retrieved_target.astype(float).mean() * 100, 1)
+                row[f"acc_retrieve_{lang}"] = round(x.correct.mean() * 100, 1)
+                row[f"acc_full_{lang}"] = round(full[full.ctx_lang == lang].correct.mean() * 100, 1)
+                row[f"acc_retrieve_{lang}_when_retrieved"] = round(x[x.retrieved_target.astype(bool)].correct.mean() * 100, 1)
+            row.update({"gap_retrieve": fmt(*gr[:3]), "gap_full": fmt(*gf[:3]), "n_pairs": gr[3]})
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def parsing(df):
     return (df.groupby(["model_short", "q_lang"])[["marker_found", "parsed"]].mean() * 100).round(1)
 
@@ -425,6 +533,16 @@ def main():
                                 "acc_fr": round(r[f"promptfmt_{cond}_acc_fr"], 1),
                                 "previous_value_fr": round(r[f"promptfmt_{cond}_prev_fr"], 1)})
     pd.DataFrame(pf_rows).to_csv(os.path.join(args.out, "table4_promptfmt.csv"), index=False)
+    # HW3 analyses
+    main_gap_length_positions(df, rng).to_csv(os.path.join(args.out, "hw3_main_gap_patches_1_10_20.csv"), index=False)
+    lb, lc = length_by_language(df, rng)
+    lb.to_csv(os.path.join(args.out, "hw3_length_by_language.csv"), index=False)
+    lc.to_csv(os.path.join(args.out, "hw3_length_cost_per_language.csv"), index=False)
+    h2_permutation(df).to_csv(os.path.join(args.out, "hw3_h2_permutation.csv"), index=False)
+    pt, ps = paraphrase_table(df, rng)
+    pt.to_csv(os.path.join(args.out, "hw3_paraphrase.csv"), index=False)
+    ps.to_csv(os.path.join(args.out, "hw3_paraphrase_summary.csv"), index=False)
+    retrieve_table(df, rng).to_csv(os.path.join(args.out, "hw3_retrieve.csv"), index=False)
     examples(df, args.out, seed=args.seed)
 
     summary = {

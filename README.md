@@ -26,6 +26,7 @@ come from memory.
 | `patchbench/analyze.py` | Builds every table and figure from the JSONL files |
 | `notebooks/run_colab.ipynb` | Colab notebook that runs everything, with results saved to Google Drive |
 | `notebooks/run_kaggle.ipynb` | Kaggle notebook running two models in parallel on two T4 GPUs |
+| `notebooks/run_kaggle_hw3.ipynb` | Kaggle notebook for the HW3 experiments, resuming from `results/` |
 
 ## Experiments
 
@@ -36,6 +37,9 @@ come from memory.
 | `length` | content-matched EN and FR, token-matched EN-long and FR-short, English +50%, and the fixed-token-budget baseline used in prior work | Table 2, Figure 2, H3 |
 | `crosslang` | context language × question language | Table 2 |
 | `promptfmt` | same items as `main` (no distractor), with the pilot prompt (no answer format) and/or without padding | Table 2, comparison with the pilot |
+| `length` (HW3 addition) | `fr_plus25`, `fr_plus50`: length sweep within French | Length cost per language |
+| `paraphrase` (HW3) | same items as `main` (no distractor) with other question wordings, with and without an answer format, and both templates | Robustness to the prompt |
+| `retrieve` (HW3) | retrieve-then-answer: BM25 selects the top 3 patches of each item before the model answers | Deployment implication |
 
 Presets (`--preset`): `smoke` (a few items, to check the setup), `lean` (used in the paper, sized for a
 free T4), `standard` and `full` (larger, if compute allows). Sizes are in `patchbench/experiments.py`.
@@ -79,6 +83,22 @@ python -c "from patchbench.data import build_item, render_context, render_questi
 The raw outputs of the three models used in the paper are included in `results/*.jsonl`, so
 `python -m patchbench.analyze --results results/ --out results/analysis/` reproduces every table and
 figure without a GPU.
+
+### HW3 experiments
+
+```bash
+python -m patchbench.run --model unsloth/Llama-3.2-3B-Instruct --preset standard \
+    --experiments main,length,promptfmt,paraphrase,retrieve --batch_size 2 --out results/
+python -m patchbench.run --model Qwen/Qwen2.5-3B-Instruct --preset standard \
+    --experiments length,paraphrase,retrieve --batch_size 2 --out results/
+python -m patchbench.run --model Qwen/Qwen2.5-1.5B-Instruct --preset standard \
+    --experiments length,paraphrase,retrieve --batch_size 4 --out results/
+```
+
+Runs resume from the existing files in `results/`, so only the new conditions are computed. The HW3
+analyses are written to `results/analysis/hw3_*.csv` (main gap at patches 1, 10, 20; accuracy and length
+cost per language in the length experiment; permutation test for H2; prompt paraphrases;
+retrieve-then-answer).
 
 ## Seeds and determinism
 

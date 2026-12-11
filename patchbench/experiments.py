@@ -7,10 +7,10 @@ EDGE, MIDDLE = {0, 19}, {6, 9, 13}
 
 PRESETS = {
     # n = items per cell
-    "smoke":    {"main": 2,  "oracle": 4,   "length": 2,   "crosslang": 2,  "promptfmt": 2,  "D": [0, 4]},
-    "lean":     {"main": 20, "oracle": 100, "length": 45,  "crosslang": 20, "promptfmt": 20, "D": [0, 4]},
-    "standard": {"main": 30, "oracle": 100, "length": 70,  "crosslang": 50, "promptfmt": 20, "D": [0, 4]},
-    "full":     {"main": 50, "oracle": 150, "length": 135, "crosslang": 50, "promptfmt": 30, "D": [0, 2, 4, 8]},
+    "smoke":    {"main": 2,  "oracle": 4,   "length": 2,   "crosslang": 2,  "promptfmt": 2,  "paraphrase": 2,  "retrieve": 2,  "D": [0, 4]},
+    "lean":     {"main": 20, "oracle": 100, "length": 45,  "crosslang": 20, "promptfmt": 20, "paraphrase": 20, "retrieve": 20, "D": [0, 4]},
+    "standard": {"main": 30, "oracle": 100, "length": 70,  "crosslang": 50, "promptfmt": 20, "paraphrase": 20, "retrieve": 20, "D": [0, 4]},
+    "full":     {"main": 50, "oracle": 150, "length": 135, "crosslang": 50, "promptfmt": 30, "paraphrase": 30, "retrieve": 30, "D": [0, 2, 4, 8]},
 }
 
 LENGTH_POS = [0, 9, 19]
@@ -104,6 +104,11 @@ def length_jobs(n, ntok):
                     break
             yield _job("length", "fr_budget", i, item, "fr", "fr", "native", c, ctx_tokens=ntok(c),
                        patches_kept=len(keep), **meta)
+            # HW3: length sweep within French (+25%, +50%), so that each language's own length cost is measured
+            for name, factor in (("fr_plus25", 1.25), ("fr_plus50", 1.5)):
+                s = _closest(base, base * 8, lambda t: ntok(ctx("fr", t)), int(factor * L_fr))
+                c = ctx("fr", s)
+                yield _job("length", name, i, item, "fr", "fr", "native", c, ctx_tokens=ntok(c), **meta)
 
 
 def crosslang_jobs(n):
@@ -136,6 +141,51 @@ def promptfmt_jobs(n):
                     yield j
 
 
+# (wording, template). Wordings with an answer format: marker (main), para_a, para_b. Without: plain
+# (promptfmt, native), para_c. Both no-format wordings are run with both templates, so that the effect of
+# the template is also measured when previous-value errors are not suppressed by a format instruction.
+PARAPHRASE_CONDS = [("plain", "arrow"), ("para_a", "native"), ("para_b", "native"),
+                    ("para_c", "native"), ("para_c", "arrow")]
+
+
+def paraphrase_jobs(n):
+    """HW3: the main items (d = 0, padding 1) with other question wordings (see PARAPHRASE_CONDS).
+    pair_id matches `main`."""
+    for i in range(n):
+        for pos in POSITIONS:
+            item = build_item(item_seed("main", i, pos, 0), target_patch=pos, n_distractors=0,
+                              pad_per_patch=MAIN_PAD)
+            for lang in ("en", "fr"):
+                for style, template in PARAPHRASE_CONDS:
+                    j = _job("paraphrase", f"{style}_{template}", i, item, lang, lang, template,
+                             render_context(item, lang, template), q_style=style, q_wording=style)
+                    j["pair_id"] = f"main|{i}|{pos}|0"
+                    yield j
+
+
+RETRIEVE_K = 3
+
+
+def retrieve_jobs(n, D):
+    """HW3: retrieve-then-answer. BM25 ranks the 20 patches of a main item against the question, in the
+    language of the item; the top-k patches, in their original order, form the context. pair_id matches
+    `main`, so the gap can be compared with the full-context gap on the same items."""
+    from .data import bm25_rank
+    for i in range(n):
+        for pos in POSITIONS:
+            for d in D:
+                item = build_item(item_seed("main", i, pos, d), target_patch=pos, n_distractors=d,
+                                  pad_per_patch=MAIN_PAD)
+                for lang in ("en", "fr"):
+                    docs = [render_context(item, lang, "native", keep=[p]) for p in range(len(item["patches"]))]
+                    top = sorted(bm25_rank(docs, render_question(item, lang))[:RETRIEVE_K])
+                    j = _job("retrieve", f"retrieve_k{RETRIEVE_K}", i, item, lang, lang, "native",
+                             render_context(item, lang, "native", keep=top),
+                             retrieved=top, retrieved_target=pos in top)
+                    j["pair_id"] = f"main|{i}|{pos}|{d}"
+                    yield j
+
+
 def build_jobs(experiments, preset, ntok, overrides=None):
     cfg = dict(PRESETS[preset]); cfg.update(overrides or {})
     jobs = []
@@ -150,6 +200,10 @@ def build_jobs(experiments, preset, ntok, overrides=None):
             jobs += list(crosslang_jobs(cfg["crosslang"]))
         elif exp == "promptfmt":
             jobs += list(promptfmt_jobs(cfg["promptfmt"]))
+        elif exp == "paraphrase":
+            jobs += list(paraphrase_jobs(cfg["paraphrase"]))
+        elif exp == "retrieve":
+            jobs += list(retrieve_jobs(cfg["retrieve"], cfg["D"]))
         else:
             raise ValueError(f"unknown experiment {exp}")
     for j in jobs:
