@@ -31,6 +31,32 @@ def chat(tok, prompt):
                                    add_generation_prompt=True)
 
 
+def generate_chunked(tok, model, prompt, max_new_tokens, chunk=1024):
+    """Greedy decoding for one long prompt, with the prompt fed in chunks of `chunk` tokens.
+    Used when a prompt does not fit in memory in one forward pass: on a T4, SDPA with grouped-query
+    attention falls back to an implementation that builds the full attention matrix (heads x L x L).
+    The result is the same greedy decoding as model.generate, up to floating-point rounding."""
+    import torch
+    from transformers import DynamicCache
+    ids = tok(chat(tok, prompt), return_tensors="pt", add_special_tokens=False).input_ids.to(model.device)
+    eos = model.generation_config.eos_token_id
+    eos = set(eos if isinstance(eos, (list, tuple)) else [eos])
+    past, gen = DynamicCache(), []
+    with torch.inference_mode():
+        for s in range(0, ids.shape[1], chunk):
+            out = model(input_ids=ids[:, s:s + chunk], past_key_values=past, use_cache=True)
+            past = out.past_key_values
+        logits = out.logits[:, -1]
+        for _ in range(max_new_tokens):
+            nxt = logits.argmax(-1, keepdim=True)
+            if nxt.item() in eos:
+                break
+            gen.append(nxt.item())
+            out = model(input_ids=nxt, past_key_values=past, use_cache=True)
+            past, logits = out.past_key_values, out.logits[:, -1]
+    return tok.decode(gen, skip_special_tokens=True).strip(), ids.shape[1]
+
+
 def generate(tok, model, prompts, max_new_tokens):
     import torch
     texts = [chat(tok, p) for p in prompts]
@@ -106,7 +132,7 @@ def main():
     with open(os.path.join(args.out, f"{tag}.config.json"), "w") as f:
         json.dump({**vars(args), "resolved": cfg}, f, indent=1)
 
-    bs, t0, k = args.batch_size, time.time(), 0
+    bs, t0, k, chunked = args.batch_size, time.time(), 0, False
     with open(path, "a") as f:
         while k < len(todo):
             batch = todo[k:k + bs]
@@ -115,13 +141,22 @@ def main():
             else:
                 import torch
                 try:
-                    outs, lens = generate(tok, model, [j["prompt"] for j in batch], args.max_new_tokens)
+                    if chunked:
+                        o, L = generate_chunked(tok, model, batch[0]["prompt"], args.max_new_tokens)
+                        outs, lens = [o], [L]
+                    else:
+                        outs, lens = generate(tok, model, [j["prompt"] for j in batch], args.max_new_tokens)
                 except torch.cuda.OutOfMemoryError:
                     torch.cuda.empty_cache()
-                    if bs == 1:
+                    if chunked:
                         raise
-                    bs = max(1, bs // 2)
-                    print(f"OOM, batch size -> {bs}")
+                    if bs == 1:
+                        # prompts are sorted by length, so every remaining prompt is at least as long
+                        chunked = True
+                        print("OOM at batch size 1, switching to chunked prefill", flush=True)
+                    else:
+                        bs = max(1, bs // 2)
+                        print(f"OOM, batch size -> {bs}", flush=True)
                     continue
             for j, o, L in zip(batch, outs, lens):
                 rec = {k2: v for k2, v in j.items() if k2 not in ("prompt", "item")}

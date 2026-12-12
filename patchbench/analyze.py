@@ -47,6 +47,8 @@ def boot_ci(stat, units, rng, b=B):
 def paired_gap(df, a, b_, key="cond", rng=None):
     """Mean of correct[a] - correct[b] over shared pair_ids, in points, with bootstrap CI."""
     p = df[df[key].isin([a, b_])].pivot_table(index="pair_id", columns=key, values="correct")
+    if a not in p.columns or b_ not in p.columns:
+        return np.nan, np.nan, np.nan, 0
     p = p.dropna()
     if p.empty:
         return np.nan, np.nan, np.nan, 0
@@ -149,7 +151,9 @@ def decomposition(df, rng):
             fs = L[L.cond == "fr_short"]
             r["fr_short_matched_rate"] = float(fs["matched"].astype(float).mean()) if "matched" in fs else np.nan
             # share of the content-matched gap explained by length
-            p = L.pivot_table(index="pair_id", columns="cond", values="correct").dropna()
+            need = ["en", "fr", "en_long", "fr_short"]
+            p = L[L.cond.isin(need)].pivot_table(index="pair_id", columns="cond", values="correct")
+            p = p.reindex(columns=need).dropna()
             arr = p.values; cols = list(p.columns)
             ci = {c: cols.index(c) for c in ("en", "fr", "en_long", "fr_short")}
 
@@ -158,13 +162,18 @@ def decomposition(df, rng):
                 g0 = (x[:, ci["en"]] - x[:, ci["fr"]]).mean()
                 tm = ((x[:, ci["en_long"]] - x[:, ci["fr"]]).mean() + (x[:, ci["en"]] - x[:, ci["fr_short"]]).mean()) / 2
                 return np.nan if abs(g0) < 1e-9 else 1 - tm / g0
-            r["share_explained_by_length"] = (share(np.arange(len(arr))),
-                                              *boot_ci(share, np.arange(len(arr)), rng))
+            if len(arr) == 0:
+                r["share_explained_by_length"] = (np.nan, np.nan, np.nan)
+                verdicts[model] = "incomplete"
+            else:
+                r["share_explained_by_length"] = (share(np.arange(len(arr))),
+                                                  *boot_ci(share, np.arange(len(arr)), rng))
             # H3 verdict with the equivalence margin
             g1, g2 = r["len_en_long_vs_fr"], r["len_en_vs_fr_short"]
             inside = all(-MARGIN <= x[1] and x[2] <= MARGIN for x in (g1, g2))
             outside = all((x[1] > 0 or x[2] < 0) and (x[2] > MARGIN or x[1] < -MARGIN) for x in (g1, g2))
-            verdicts[model] = "supported" if inside else ("contradicted" if outside else "inconclusive")
+            if verdicts.get(model) != "incomplete":
+                verdicts[model] = "supported" if inside else ("contradicted" if outside else "inconclusive")
         if len(L):
             fs = L[L.cond == "fr_short"]
             r["fr_short_token_excess_pct"] = float(((fs.ctx_tokens / fs.L_en) - 1).mean() * 100)
