@@ -279,11 +279,24 @@ MARKER = re.compile(r"(?:answer|r[ée]ponse)\s*:\s*(-?\d+(?:[.,]\d+)?)", re.IGNO
 NUMBER = re.compile(r"-?\d+(?:[.,]\d+)?")
 
 
+PATCH_MENTION = re.compile(r"\b(?:patch|version)\s+\d+\.\d+", re.IGNORECASE)
+FROM_TO = re.compile(r"(?:from|de)\s+-?\d+(?:[.,]\d+)?\s*\S{0,8}\s+(?:to|à|a)\s+(-?\d+(?:[.,]\d+)?)", re.IGNORECASE)
+
+
 def parse_answer(text):
-    """Returns (value or None, marker_found)."""
+    """Returns (value or None, marker_found).
+    1. "Answer: <n>" / "Réponse : <n>" if present.
+    2. Otherwise, for a full sentence: patch numbers ("patch 14.17") are ignored, and in
+       "from X to Y" / "de X à Y" the new value Y is taken.
+    3. Otherwise the first number. For a bare number this is the number itself, so the
+       answers of the HW2 experiments are parsed exactly as before."""
     m = MARKER.search(text)
     if m:
         return float(m.group(1).replace(",", ".")), True
+    text = PATCH_MENTION.sub(" ", text)
+    m = FROM_TO.search(text)
+    if m:
+        return float(m.group(1).replace(",", ".")), False
     m = NUMBER.search(text)
     return (float(m.group().replace(",", ".")) if m else None), False
 

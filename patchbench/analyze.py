@@ -221,7 +221,8 @@ def format_compliance(df):
     """Accuracy by presence of the answer marker, outside the closed-book condition (Section 6.3)."""
     from scipy.stats import fisher_exact
     out = []
-    x = df[df.cond != "closed_book"]
+    # only questions that ask for the "Answer: <number>" format
+    x = df[(df.cond != "closed_book") & ~df.cond.str.startswith("plain") & ~df.cond.str.startswith("para_c")]
     for (model, lang), g in x.groupby(["model_short", "q_lang"]):
         row = {"model": model, "q_lang": lang, "marker_missing_pct": round((1 - g.marker_found.mean()) * 100, 1)}
         for mk, h in g.groupby("marker_found"):
