@@ -1,0 +1,4 @@
+model,acc_en,acc_fr,gap,n_pairs
+Llama-3.2-3B-Instruct,97.8,90.0,"7.8 [3.3, 13.3]",90
+Qwen2.5-1.5B-Instruct,75.6,71.1,"4.4 [-5.6, 14.4]",90
+Qwen2.5-3B-Instruct,95.6,87.8,"7.8 [0.0, 15.6]",90

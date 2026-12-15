@@ -1,0 +1,13 @@
+model,comparison,cost,n_pairs
+Llama-3.2-3B-Instruct,en minus en_long,"4.3 [1.9, 7.1]",210
+Llama-3.2-3B-Instruct,en minus en_plus50,"3.8 [1.0, 7.1]",210
+Llama-3.2-3B-Instruct,fr minus fr_plus25,"5.7 [0.5, 11.0]",210
+Llama-3.2-3B-Instruct,fr minus fr_plus50,"9.0 [4.3, 14.3]",210
+Qwen2.5-1.5B-Instruct,en minus en_long,"0.5 [-3.3, 4.3]",210
+Qwen2.5-1.5B-Instruct,en minus en_plus50,"1.9 [-1.9, 5.7]",210
+Qwen2.5-1.5B-Instruct,fr minus fr_plus25,"0.5 [-4.3, 5.2]",210
+Qwen2.5-1.5B-Instruct,fr minus fr_plus50,"-3.8 [-8.1, 0.5]",210
+Qwen2.5-3B-Instruct,en minus en_long,"0.0 [-1.4, 1.4]",210
+Qwen2.5-3B-Instruct,en minus en_plus50,"1.0 [-1.0, 2.9]",210
+Qwen2.5-3B-Instruct,fr minus fr_plus25,"1.4 [-2.4, 5.2]",210
+Qwen2.5-3B-Instruct,fr minus fr_plus50,"4.8 [0.0, 9.0]",210

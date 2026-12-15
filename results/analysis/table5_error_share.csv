@@ -1,0 +1,7 @@
+model_short,ctx_lang,trap,trap_previous
+Llama-3.2-3B-Instruct,en,57.9,23.7
+Llama-3.2-3B-Instruct,fr,70.4,33.6
+Qwen2.5-1.5B-Instruct,en,45.9,23.7
+Qwen2.5-1.5B-Instruct,fr,58.6,36.0
+Qwen2.5-3B-Instruct,en,57.4,25.2
+Qwen2.5-3B-Instruct,fr,66.2,37.2

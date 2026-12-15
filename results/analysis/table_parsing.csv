@@ -1,0 +1,7 @@
+model_short,q_lang,marker_found,parsed
+Llama-3.2-3B-Instruct,en,74.5,96.8
+Llama-3.2-3B-Instruct,fr,63.9,97.3
+Qwen2.5-1.5B-Instruct,en,79.8,100.0
+Qwen2.5-1.5B-Instruct,fr,82.0,100.0
+Qwen2.5-3B-Instruct,en,77.5,99.9
+Qwen2.5-3B-Instruct,fr,79.6,98.0

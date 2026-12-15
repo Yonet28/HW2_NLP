@@ -1,0 +1,13 @@
+model,answer_format,template,mean,min,max,count
+Llama-3.2-3B-Instruct,False,arrow,0.0,-3.6,3.6,2
+Llama-3.2-3B-Instruct,False,native,9.3,5.0,13.6,2
+Llama-3.2-3B-Instruct,True,arrow,7.9,7.9,7.9,1
+Llama-3.2-3B-Instruct,True,native,16.2,5.7,29.3,3
+Qwen2.5-1.5B-Instruct,False,arrow,15.4,12.1,18.6,2
+Qwen2.5-1.5B-Instruct,False,native,21.0,20.0,22.1,2
+Qwen2.5-1.5B-Instruct,True,arrow,9.3,9.3,9.3,1
+Qwen2.5-1.5B-Instruct,True,native,17.8,7.1,27.1,3
+Qwen2.5-3B-Instruct,False,arrow,5.8,-7.1,18.6,2
+Qwen2.5-3B-Instruct,False,native,12.1,-3.6,27.9,2
+Qwen2.5-3B-Instruct,True,arrow,7.1,7.1,7.1,1
+Qwen2.5-3B-Instruct,True,native,14.8,-6.4,44.3,3

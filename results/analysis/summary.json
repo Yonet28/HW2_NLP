@@ -1,0 +1,94 @@
+{
+ "n_rows": 21480,
+ "models": [
+  "Llama-3.2-3B-Instruct",
+  "Qwen2.5-1.5B-Instruct",
+  "Qwen2.5-3B-Instruct"
+ ],
+ "H1_main_gap": {
+  "Llama-3.2-3B-Instruct|d=0": [
+   10.95,
+   6.67,
+   15.71,
+   210
+  ],
+  "Llama-3.2-3B-Instruct|d=4": [
+   21.9,
+   16.18,
+   28.1,
+   210
+  ],
+  "Qwen2.5-1.5B-Instruct|d=0": [
+   6.67,
+   -0.95,
+   14.29,
+   210
+  ],
+  "Qwen2.5-1.5B-Instruct|d=4": [
+   1.43,
+   -5.24,
+   8.1,
+   210
+  ],
+  "Qwen2.5-3B-Instruct|d=0": [
+   3.81,
+   -0.95,
+   8.57,
+   210
+  ],
+  "Qwen2.5-3B-Instruct|d=4": [
+   0.0,
+   -6.19,
+   6.19,
+   210
+  ]
+ },
+ "H2": {
+  "Llama-3.2-3B-Instruct": {
+   "M_en": 7.22,
+   "M_fr": 23.33,
+   "I": 16.11,
+   "I_ci": [
+    8.57,
+    24.28
+   ],
+   "gee_note": "separation: a language x zone cell is at 0% or 100%; rely on the bootstrap interval"
+  },
+  "Qwen2.5-1.5B-Instruct": {
+   "M_en": 28.06,
+   "M_fr": 30.28,
+   "I": 2.22,
+   "I_ci": [
+    -9.85,
+    13.52
+   ],
+   "gee_fr_x_middle_logodds_(negative=larger_FR_middle_drop)": -0.09,
+   "gee_ci": [
+    -0.68,
+    0.5
+   ],
+   "gee_p": 0.76
+  },
+  "Qwen2.5-3B-Instruct": {
+   "M_en": 11.39,
+   "M_fr": 11.94,
+   "I": 0.56,
+   "I_ci": [
+    -8.76,
+    9.18
+   ],
+   "gee_fr_x_middle_logodds_(negative=larger_FR_middle_drop)": 0.08,
+   "gee_ci": [
+    -0.85,
+    1.0
+   ],
+   "gee_p": 0.87
+  }
+ },
+ "H3_verdict": {
+  "Llama-3.2-3B-Instruct": "inconclusive",
+  "Qwen2.5-1.5B-Instruct": "inconclusive",
+  "Qwen2.5-3B-Instruct": "contradicted"
+ },
+ "equivalence_margin": 5.0
+}

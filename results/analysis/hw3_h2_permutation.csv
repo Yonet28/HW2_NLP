@@ -1,0 +1,4 @@
+model,I,p_permutation,n_pairs
+Llama-3.2-3B-Instruct,16.1,0.0,300
+Qwen2.5-1.5B-Instruct,2.2,0.6999,300
+Qwen2.5-3B-Instruct,0.6,0.9055,300
